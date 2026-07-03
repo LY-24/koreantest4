@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <!-- 🚨 手機網頁發音強制修復外掛開始 -->
+<script>
+(function() {
+    let isUnlocked = false;
+    
+    // 監聽全螢幕點擊，只要在手機上點任何地方，立刻強制開通語音
+    document.addEventListener('click', function() {
+        if (!isUnlocked && window.speechSynthesis) {
+            let u = new SpeechSynthesisUtterance(' ');
+            u.lang = 'ko-KR';
+            window.speechSynthesis.speak(u);
+            isUnlocked = true;
+            console.log("手機語音通道已由外掛強制激活");
+        }
+    }, { capture: true, once: true });
+
+    // 強制攔截並修正原本網頁的發音功能
+    const originalSpeak = window.speechSynthesis ? window.speechSynthesis.speak : null;
+    if (originalSpeak) {
+        window.speechSynthesis.speak = function(utterance) {
+            if (utterance && utterance.text) {
+                // 強制指定手機的韓文語音套件
+                const voices = window.speechSynthesis.getVoices();
+                const korVoice = voices.find(v => v.lang.includes('ko-KR') || v.lang.includes('ko_KR'));
+                if (korVoice) utterance.voice = korVoice;
+                
+                // 稍微延遲 50 毫秒播放，避開 iOS 的 cancel 靜音 Bug
+                setTimeout(() => {
+                    originalSpeak.call(window.speechSynthesis, utterance);
+                }, 50);
+            }
+        };
+    }
+})();
+</script>
+<!-- 🚨 手機網頁發音強制修復外掛結束 -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的 AI 智慧韓文學習空間</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Quicksand', 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #fad0c4 0%, #ffd1ff 100%);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .app-card {
+            background-color: rgba(255, 255, 255, 0.96);
+            width: 100%;
+            max-width: 580px;
+            border-radius: 24px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.12);
+            padding: 35px 25px;
+            text-align: center;
+        }
+        h1 { color: #6366f1; font-size: 26px; margin-top: 0; margin-bottom: 10px; }
+        .subtitle { color: #64748b; font-size: 14px; margin-bottom: 30px; }
+        button {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white; border: none; padding: 14px 22px; font-size: 16px; font-weight: 600;
+            border-radius: 12px; cursor: pointer; margin: 6px; display: inline-flex;
+            align-items: center; justify-content: center; gap: 8px;
+            box-shadow: 0 4px 6px rgba(99, 102, 241, 0.2); transition: all 0.2s ease;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(99, 102, 241, 0.3); }
+        button.secondary { background: #f1f5f9; color: #475569; box-shadow: none; }
+        button.secondary:hover { background: #e2e8f0; }
+        button.danger { background: linear-gradient(135deg, #ef4444 0%, #f87171 100%); box-shadow: none;}
+        button.voice-btn { background: linear-gradient(135deg, #ec4899 0%, #f43f5e 100%); box-shadow: 0 4px 6px rgba(236, 72, 153, 0.2); }
+        button.voice-btn.recording { animation: pulse 1.5s infinite; background: #ef4444; }
+        @keyframes pulse { 0 { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+        input[type="text"], select { width: 100%; padding: 12px 16px; font-size: 16px; border: 2px solid #cbd5e1; border-radius: 10px; margin-bottom: 15px; outline: none; background-color: #f8fafc; }
+        input[type="text"]:focus, select:focus { border-color: #6366f1; background-color: white; }
+        label { display: block; text-align: left; font-weight: 600; color: #334155; margin-bottom: 6px; font-size: 14px; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+        .test-input-box { font-size: 20px; text-align: center; letter-spacing: 0.5px; border-width: 3px; }
+        .info-box { background-color: #f8fafc; border-left: 5px solid #6366f1; padding: 15px; margin-top: 20px; border-radius: 4px 12px 12px 4px; text-align: left; }
+        .hint-text { margin: 8px 0; font-size: 15px; line-height: 1.5; }
+        .success-msg { color: #10b981; font-weight: 700; margin-top: 15px; font-size: 18px; }
+        .badge { background-color: #e0e7ff; color: #4338ca; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-block; margin-top: 4px; }
+        .word-list-container { max-height: 280px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 15px; background: white; }
+        .word-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-bottom: 1px solid #f1f5f9; }
+        .word-item-info { text-align: left; }
+        .word-item-korean { font-weight: 700; color: #1e293b; font-size: 16px; }
+        .word-item-meaning { font-size: 14px; color: #64748b; }
+        .delete-btn { background: none; color: #ef4444; padding: 6px; box-shadow: none; margin: 0; }
+        .delete-btn:hover { background: none; color: #dc2626; transform: scale(1.1); }
+        .menu-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 15px; }
+        .menu-card { background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 14px; padding: 18px; cursor: pointer; transition: all 0.2s ease; }
+        .menu-card:hover { border-color: #6366f1; background-color: #f5f3ff; transform: translateY(-2px); }
+        .menu-card i { font-size: 26px; color: #6366f1; margin-bottom: 8px; }
+        .menu-card h3 { margin: 0 0 5px 0; color: #1e293b; font-size: 16px;}
+        .menu-card p { margin: 0; color: #64748b; font-size: 12px; }
+        #voice-status { font-size: 14px; color: #ec4899; margin-top: 5px; font-weight: 600; min-height: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    
+    <div id="view-home" class="view-section active">
+        <h1>🇰🇷 智慧型韓文單字與句型空間</h1>
+        <p class="subtitle">超道地生活情境例句 × 網址自動連動存檔</p>
+        
+        <div style="text-align: left; background: #f8fafc; padding: 15px; border-radius: 14px; margin-bottom: 15px; border: 1px solid #e2e8f0;">
+            <label for="test-mode-select"><i class="fa-solid fa-layer-group"></i> 1. 選擇單字/句子來源：</label>
+            <select id="test-mode-select" onchange="refreshCategoryFilter()">
+                <option value="custom_only">專屬庫 (只考我新增的單字/句子)</option>
+                <option value="all">混合庫 (內建 + 我的自訂內容)</option>
+                <option value="default">內建基礎庫 (只考系統內建內容)</option>
+            </select>
+
+            <label for="category-filter-select"><i class="fa-solid fa-tags"></i> 2. 指定測驗分類：</label>
+            <select id="category-filter-select">
+                <option value="all">全部類別 (不限)</option>
+            </select>
+        </div>
+
+        <div class="menu-grid">
+            <div class="menu-card" onclick="startTest('word')">
+                <i class="fa-solid fa-circle-play" style="color: #6366f1;"></i>
+                <h3>🔥 開始隨機不重複【單字】聽寫測驗</h3>
+                <p>針對單個韓文單字的聽力發音與口說拼字進行測驗</p>
+            </div>
+            
+            <div class="menu-card" onclick="startTest('sentence')">
+                <i class="fa-solid fa-comments" style="color: #10b981;"></i>
+                <h3>💬 開始隨機生活【句子】聽寫測驗</h3>
+                <p>獨立全新工具！考驗整句生活對話的聽力、連音與手動鍵盤輸入拼寫</p>
+            </div>
+
+            <div class="menu-card" onclick="switchView('add')">
+                <i class="fa-solid fa-plus-circle"></i>
+                <h3>➕ 新增單字 (自動轉換正宗生活對話)</h3>
+                <p>輸入單字，系統自動生成內含該詞彙的高頻率長句子</p>
+            </div>
+            <div class="menu-card" onclick="switchView('manage')">
+                <i class="fa-solid fa-folder-open"></i>
+                <h3>📋 管理自訂字庫 (<span id="custom-count-badge">0</span>)</h3>
+                <p>查看或刪除你新增的所有單字與跨裝置存檔網址</p>
+            </div>
+        </div>
+
+        <button class="secondary danger" style="width:100%; margin-top:20px; font-size:13px; padding:8px;" onclick="clearAllDataEmergency()">
+            <i class="fa-solid fa-trash-arrow-up"></i> 重置並清空舊字庫舊網址紀錄 (出錯時點此)
+        </button>
+    </div>
+
+    <div id="view-test" class="view-section">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button class="secondary" style="padding: 8px 15px; margin: 0;" onclick="exitTest()">
+                <i class="fa-solid fa-arrow-left"></i> 返回主頁
+            </button>
+            <span style="color: #64748b; font-size: 14px; font-weight: 600;">
+                單字進度：<span id="progress">0 / 0</span>
+            </span>
+        </div>
+
+        <h2 style="color: #1e293b; margin-bottom: 5px;">請聽寫或口說回答【單字】</h2>
+        <div id="current-quiz-category" style="margin-bottom: 15px;"></div>
+        
+        <div>
+            <button onclick="playWord()" style="padding: 14px 24px; font-size: 16px; background: #6366f1;">
+                <i class="fa-solid fa-volume-high"></i> 🔊 聽單字發音
+            </button>
+        </div>
+
+        <div style="margin: 15px 0; background: #fdf2f8; padding: 15px; border-radius: 12px; border: 1px dashed #f43f5e;">
+            <label style="color: #be185d; text-align:center;"><i class="fa-solid fa-microphone"></i> 練習單字發音：</label>
+            <div style="display: flex; gap: 8px; justify-content: center;">
+                <button id="voice-reply-btn" class="voice-btn" onclick="toggleVoiceRecognition('word')">
+                    <i class="fa-solid fa-microphone"></i> 開始錄音說單字
+                </button>
+                <button id="word-voice-submit-btn" style="background: #e11d48; display: none;" onclick="processVoiceResult('word')">
+                    <i class="fa-solid fa-square-check"></i> 朗讀完成，進行辨別
+                </button>
+            </div>
+            <div id="voice-status">準備就緒</div>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <label for="user-input">或者用鍵盤輸入韓文單字：</label>
+            <input type="text" id="user-input" class="test-input-box" placeholder="請輸入單字..." oninput="validateKorean(this)" autocomplete="off">
+        </div>
+
+        <div style="margin-top: 10px;">
+            <button onclick="checkAnswer()" style="width: 100%; background: #10b981; margin: 0;">
+                <i class="fa-solid fa-check"></i> 提交單字答案 (或按 Enter)
+            </button>
+        </div>
+
+        <div style="margin-top: 12px; display: flex; gap: 8px;">
+            <button class="secondary" style="flex: 1; margin: 0; padding: 10px;" onclick="showHint()">
+                <i class="fa-solid fa-lightbulb"></i> 💡 提示按鈕
+            </button>
+            <button class="secondary danger" style="flex: 1; margin: 0; padding: 10px;" onclick="showAnswer()">
+                <i class="fa-solid fa-eye"></i> 👁️ 顯示答案
+            </button>
+        </div>
+
+        <div id="info-area" class="info-box" style="display: none;">
+            <div id="hint-1" class="hint-text" style="display: none;">
+                <strong>💡 提示 1 (情境例句)：</strong> <span id="text-example" style="color: #4f46e5; font-weight: 500;"></span>
+            </div>
+            <div id="hint-2" class="hint-text" style="display: none;">
+                <strong>💡 提示 2 (中文意思)：</strong> <span id="text-meaning" style="color: #0f172a; font-weight: 500;"></span>
+            </div>
+            <div id="answer-box" class="hint-text" style="display: none;">
+                <p style="color: #ef4444; font-weight: bold; margin: 5px 0; font-size: 18px;">
+                    🎯 正確單字：<span id="text-answer"></span>
+                </p>
+                <p style="margin: 5px 0;">
+                    <strong>例句生活化中譯：</strong> <span id="text-example-cn"></span>
+                </p>
+            </div>
+        </div>
+        
+        <div id="success-alert" class="success-msg"></div>
+    </div>
+
+
+    <div id="view-sentence-test" class="view-section">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button class="secondary" style="padding: 8px 15px; margin: 0;" onclick="exitTest()">
+                <i class="fa-solid fa-arrow-left"></i> 返回主頁
+            </button>
+            <span style="color: #64748b; font-size: 14px; font-weight: 600;">
+                句子進度：<span id="sentence-progress">0 / 0</span>
+            </span>
+        </div>
+
+        <h2 style="color: #10b981; margin-bottom: 5px;">請聽寫輸入【整句生活對話】</h2>
+        <div id="current-sentence-category" style="margin-bottom: 15px;"></div>
+        
+        <div style="margin-bottom: 25px;">
+            <button onclick="playSentenceText()" style="padding: 14px 24px; font-size: 16px; background: #10b981;">
+                <i class="fa-solid fa-volume-high"></i> 🔊 聽完整句子發音
+            </button>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <label for="sentence-user-input">用鍵盤輸入聽到的韓文句子 (標點符號免輸)：</label>
+            <input type="text" id="sentence-user-input" class="test-input-box" style="font-size:18px;" placeholder="請聽寫輸入整句韓文..." oninput="validateKorean(this)" autocomplete="off">
+        </div>
+
+        <div style="margin-top: 10px;">
+            <button onclick="checkSentenceAnswer()" style="width: 100%; background: #6366f1; margin: 0;">
+                <i class="fa-solid fa-check"></i> 提交句子聽寫答案 (或按 Enter)
+            </button>
+        </div>
+
+        <div style="margin-top: 12px; display: flex; gap: 8px;">
+            <button class="secondary" style="flex: 1; margin: 0; padding: 10px;" onclick="showSentenceHint()">
+                <i class="fa-solid fa-lightbulb"></i> 💡 句子中文提示
+            </button>
+            <button class="secondary danger" style="flex: 1; margin: 0; padding: 10px;" onclick="showSentenceAnswer()">
+                <i class="fa-solid fa-eye"></i> 👁️ 顯示完整句子
+            </button>
+        </div>
+
+        <div id="sentence-info-area" class="info-box" style="display: none; border-left-color: #10b981;">
+            <div id="s-hint-1" class="hint-text" style="display: none;">
+                <strong>💡 提示 (中文整句翻譯)：</strong> <span id="sentence-text-meaning-cn" style="color: #059669; font-weight: 500;"></span>
+            </div>
+            <div id="sentence-answer-box" class="hint-text" style="display: none;">
+                <p style="color: #10b981; font-weight: bold; margin: 5px 0; font-size: 18px;">
+                    🎯 正確完整句子：<br><span id="sentence-text-answer" style="color:#1e293b;"></span>
+                </p>
+                <p style="margin: 5px 0; font-size: 13px; color:#64748b;">
+                    📌 本句核心包含單字：<span id="sentence-core-word" class="badge"></span>
+                </p>
+            </div>
+        </div>
+        
+        <div id="sentence-success-alert" class="success-msg"></div>
+    </div>
+
+
+    <div id="view-add" class="view-section">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button class="secondary" style="padding: 8px 15px; margin: 0;" onclick="switchView('home')">
+                <i class="fa-solid fa-arrow-left"></i> 返回主頁
+            </button>
+        </div>
+
+        <h2 style="color: #1e293b; margin-top: 0;">➕ 新增單字與對話句子</h2>
+        <p style="color: #64748b; font-size: 14px; margin-bottom: 20px;">儲存後的單字與對話句子，會分別在兩個測驗中登場！</p>
+
+        <div style="text-align: left;">
+            <label for="add-word">1. 韓文單字 (必填)</label>
+            <input type="text" id="add-word" placeholder="例如: 앞머리" oninput="validateKorean(this)">
+
+            <label for="add-meaning">2. 中文意思 (必填)</label>
+            <input type="text" id="add-meaning" placeholder="例如: 瀏海">
+
+            <label for="add-example">3. 韓文例句 (留空則自動生成包含單字的道地生活對話)</label>
+            <input type="text" id="add-example" placeholder="例如：앞머리를 자를까 말까 고민 중이에요.">
+
+            <label for="add-example-cn">4. 例句中文翻譯 (選填)</label>
+            <input type="text" id="add-example-cn" placeholder="例如：我正在糾結要不要剪瀏海。">
+
+            <button onclick="saveNewWord()" style="width: 100%; margin-top: 10px; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                <i class="fa-solid fa-floppy-disk"></i> 儲存單字與生活對話句子
+            </button>
+        </div>
+    </div>
+
+    <div id="view-manage" class="view-section">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button class="secondary" style="padding: 8px 15px; margin: 0;" onclick="switchView('home')">
+                <i class="fa-solid fa-arrow-left"></i> 返回主頁
+            </button>
+        </div>
+
+        <h2 style="color: #1e293b; margin-top: 0;">📋 我的自訂單字與句子管理</h2>
+        <p style="color: #64748b; font-size: 13px;">資料已與您瀏覽器的網址同步存檔！</p>
+        
+        <div class="word-list-container" id="custom-words-list"></div>
+    </div>
+
+</div>
+
+<script>
+    const defaultWords = [
+        { word: "사과", meaning: "蘋果", example: "사과가 진짜 달고 맛있네요.", exampleCN: "蘋果真的好甜好好吃喔。", category: "美食餐廳" },
+        { word: "한국어", meaning: "韓文", example: "한국어 발음이 생각보다 너무 어려워요.", exampleCN: "韓文的發音比想像中還要難耶。", category: "日常對話" },
+        { word: "감사합니다", meaning: "謝謝", example: "오늘 도와주셔서 정말 감사합니다.", exampleCN: "今天真的很謝謝你的幫忙。", category: "日常對話" },
+        { word: "학교", meaning: "學校", example: "나 늦었어! 빨리 학교에 가야 돼.", exampleCN: "我快遲到了！得趕快去學校才行。", category: "日常對話" },
+        { word: "물", meaning: "水", example: "아, 목말라. 시원한 물 한 잔만 줄래?", exampleCN: "啊，好渴。可以給我一杯冰水嗎？", category: "美食餐廳" },
+        { word: "오빠", meaning: "哥哥/歐爸", example: "오빠! 이번 신곡 진짜 미쳤어요!", exampleCN: "歐爸！這次的新歌真的太狂、太好聽了！", category: "追星情境" },
+        { word: "콘서트", meaning: "演唱會", example: "드디어 내일 최애 콘서트에 가요!", exampleCN: "明天終於要去我最愛的偶像的演唱會了！", category: "追星情境" }
+    ];
+
+    let customWords = [];
+    let quizList = [];
+    let currentIndex = 0;
+    let hintCount = 0;
+    let currentTestType = 'word'; 
+    
+    let synth = window.speechSynthesis; 
+    let recognition = null; 
+    let isListening = false;
+    let temporarySpeechResult = ""; 
+
+    // 【核心修復邏輯】：智能檢測，防卡死機制
+    function syncLoadData() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const dataParam = urlParams.get('data');
+        
+        if (dataParam) {
+            try {
+                let parsed = JSON.parse(decodeURIComponent(dataParam));
+                // 檢查是否包含不當的舊雜訊數據，如果是，直接自動校正
+                if (Array.isArray(parsed)) {
+                    customWords = parsed;
+                    localStorage.setItem('korean_custom_words_v3', JSON.stringify(customWords));
+                    return;
+                }
+            } catch(e) { 
+                console.error("網址解析失敗，自動採用本地緩存", e); 
+            }
+        }
+        
+        const stored = localStorage.getItem('korean_custom_words_v3');
+        if (stored) {
+            try {
+                customWords = JSON.parse(stored);
+            } catch(e) {
+                customWords = [];
+            }
+        } else {
+            customWords = [];
+        }
+    }
+
+    function syncSaveData() {
+        localStorage.setItem('korean_custom_words_v3', JSON.stringify(customWords));
+        const newWorkerData = encodeURIComponent(JSON.stringify(customWords));
+        const newUrl = `${window.location.protocol}//${window.location.host}${window.location.pathname}?data=${newWorkerData}`;
+        window.history.replaceState({ path: newUrl }, '', newUrl);
+    }
+
+    function clearAllDataEmergency() {
+        if (confirm("確定要重置自訂單字與句子庫嗎？")) {
+            localStorage.removeItem('korean_custom_words_v3');
+            customWords = [];
+            const newUrl = `${window.location.protocol}//${window.location.host}${window.location.pathname}`;
+            window.history.replaceState({ path: newUrl }, '', newUrl);
+            updateCustomWordBadge();
+            refreshCategoryFilter();
+            alert("🧹 所有記憶已清空重置！");
+        }
+    }
+
+    // 當程式重啟、或在新分頁被開啟時
+    window.onload = function() {
+        // 先去拿網址上你最新加入的字，如果網址上沒有，去拿本地緩存
+        syncLoadData();
+        
+        // 【核心自動修復防卡死】：如果拿出來後發現網址尾巴帶有歷史干擾，直接強制重新校準乾淨
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('data') && customWords.length === 0) {
+            const cleanUrl = `${window.location.protocol}//${window.location.host}${window.location.pathname}`;
+            window.history.replaceState({ path: cleanUrl }, '', cleanUrl);
+        }
+
+        updateCustomWordBadge();
+        refreshCategoryFilter();
+    };
+
+    function updateCustomWordBadge() {
+        document.getElementById('custom-count-badge').innerText = customWords.length;
+    }
+
+    function autoGenerateSentence(word, meaning) {
+        const text = meaning.toLowerCase();
+        if (text.includes("瀏海") || text.includes("앞머리")) {
+            return { example: `앞머리를 자를까 말까 고민 중이에요.`, exampleCN: `我現在好糾結到底要不要剪「瀏海」喔。` };
+        }
+        if (text.includes("額頭") || text.includes("이마")) {
+            return { example: `앞머리를 내리니까 이마가 좁아 보여요.`, exampleCN: `把瀏海放下來之後，整個「額頭」看起來變窄了。` };
+        }
+        if (text.includes("臉") || text.includes("얼굴") || text.includes("皮膚")) {
+            return { example: `요즘 잠을 못 자서 얼굴에 트러블이 생겼어요.`, exampleCN: `最近因為沒睡好，整個「臉」上都開始冒痘痘、長東西了。` };
+        }
+        if (text.includes("眼睛") || text.includes("눈")) {
+            return { example: `어제 늦게까지 울어서 아침에 눈이 탱탱 부었어요.`, exampleCN: `昨天哭到很晚，結果今天早上「眼睛」腫得超厲害。` };
+        }
+        if (text.includes("食物") || text.includes("菜") || text.includes("飯") || text.includes("料理") || text.includes("음식")) {
+            return { example: `여기 음식이 진짜 맛있다고 소문났더라고요!`, exampleCN: `聽說這家店的「食物」真的超好吃，有名喔！` };
+        }
+        if (text.includes("追星") || text.includes("演唱會") || text.includes("偶像") || text.includes("愛豆") || text.includes("票")) {
+            return { example: `이번 티켓팅도 망해서 최애 콘서트 갈 수가 없어요.`, exampleCN: `這次搶票又搞砸了，根本去不了我最愛偶像的「演唱會」，好難過。` };
+        }
+        if (text.includes("買") || text.includes("衣服") || text.includes("貴") || text.includes("錢")) {
+            return { example: `이 옷은 디자인은 예쁜데 가격이 조금 비싸다.`, exampleCN: `這件「衣服」設計雖然好看，但是價格稍微有點貴。` };
+        }
+        return { 
+            example: `친구한테서 '${word}'라는 단어를 오늘 처음 들었어요.`, 
+            exampleCN: `我今天第一次從朋友那裡聽到「${meaning}」這個單字。` 
+        };
+    }
+
+    function aiClassifyWord(meaning) {
+        const text = meaning.toLowerCase();
+        if (text.includes("瀏海") || text.includes("額頭") || text.includes("臉") || text.includes("外貌") || text.includes("眼睛") || text.includes("頭髮")) return "外貌美妝";
+        if (text.includes("追星") || text.includes("演唱會") || text.includes("偶像") || text.includes("票")) return "追星情境";
+        if (text.includes("吃") || text.includes("食物") || text.includes("飯") || text.includes("菜") || text.includes("咖啡")) return "美食餐廳";
+        if (text.includes("玩") || text.includes("旅遊") || text.includes("逛街") || text.includes("衣服")) return "旅遊購物";
+        return "日常對話";
+    }
+
+    function saveNewWord() {
+        let word = document.getElementById('add-word').value.trim();
+        let meaning = document.getElementById('add-meaning').value.trim();
+        let example = document.getElementById('add-example').value.trim();
+        let exampleCN = document.getElementById('add-example-cn').value.trim();
+
+        if (!word || !meaning) { alert("請輸入韓文單字與中文意思！"); return; }
+
+        if (!example) {
+            const gen = autoGenerateSentence(word, meaning);
+            example = gen.example;
+            exampleCN = gen.exampleCN;
+        } else if (!exampleCN) {
+            exampleCN = "（自訂生活對話）";
+        }
+
+        let category = aiClassifyWord(meaning);
+        
+        // 讀取最新狀態，塞入新字，並立即發動強制存檔與網址改寫
+        syncLoadData();
+        customWords.push({ word, meaning, example, exampleCN, category });
+        syncSaveData();
+
+        document.getElementById('add-word').value = "";
+        document.getElementById('add-meaning').value = "";
+        document.getElementById('add-example').value = "";
+        document.getElementById('add-example-cn').value = "";
+
+        alert(`🎉 儲存完成！單字與對話句子已就緒！`);
+        switchView('home');
+    }
+
+    function refreshCategoryFilter() {
+        syncLoadData();
+        const mode = document.getElementById('test-mode-select').value;
+        let pool = [];
+        if (mode === 'all') pool = [...defaultWords, ...customWords];
+        else if (mode === 'custom_only') pool = [...customWords];
+        else pool = [...defaultWords];
+
+        const categories = new Set();
+        pool.forEach(item => { if(item.category) categories.add(item.category); });
+
+        const select = document.getElementById('category-filter-select');
+        select.innerHTML = '<option value="all">全部類別 (不限)</option>';
+        categories.forEach(cat => { select.innerHTML += `<option value="${cat}">${cat}</option>`; });
+    }
+
+    function startTest(type) {
+        syncLoadData();
+        currentTestType = type;
+        const mode = document.getElementById('test-mode-select').value;
+        const selectedCat = document.getElementById('category-filter-select').value;
+        
+        let pool = [];
+        if (mode === 'all') pool = [...defaultWords, ...customWords];
+        else if (mode === 'custom_only') pool = [...customWords];
+        else pool = [...defaultWords];
+
+        if (selectedCat !== 'all') { pool = pool.filter(item => item.category === selectedCat); }
+
+        if (pool.length === 0) {
+            alert("在選定範圍內目前沒有題庫內容！請先新增內容。");
+            return;
+        }
+
+        quizList = pool.sort(() => Math.random() - 0.5);
+        currentIndex = 0;
+        
+        if (type === 'word') {
+            switchView('test');
+            loadQuestion();
+        } else {
+            switchView('sentence-test');
+            loadSentenceQuestion();
+        }
+    }
+
+    // ================== 【項目一：單字測驗邏輯】 ==================
+    function loadQuestion() {
+        stopVoiceRecognition();
+        if (currentIndex >= quizList.length) { alert("單字題目已全部答完！"); switchView('home'); return; }
+
+        document.getElementById('progress').innerText = `${currentIndex + 1} / ${quizList.length}`;
+        document.getElementById('user-input').value = "";
+        document.getElementById('success-alert').innerText = "";
+        document.getElementById('voice-status').innerText = "準備就緒";
+        document.getElementById('word-voice-submit-btn').style.display = 'none';
+        document.getElementById('current-quiz-category').innerHTML = `<span class="badge"><i class="fa-solid fa-tag"></i> 分類：${quizList[currentIndex].category || '日常'}</span>`;
+
+        document.getElementById('info-area').style.display = 'none';
+        document.getElementById('hint-1').style.display = 'none';
+        document.getElementById('hint-2').style.display = 'none';
+        document.getElementById('answer-box').style.display = 'none';
+        hintCount = 0;
+        temporarySpeechResult = "";
+
+        setTimeout(() => { playWord(); }, 400);
+    }
+
+   // ======= 終極解決方案：全域解鎖旗標 =======
+   let isSpeechUnlocked = false;
+
+function unlockMobileAudio() {
+    if (!synth) return;
+    
+    // 播放一個極短的空字串，強制讓手機瀏覽器開通音訊通道
+    let utterance = new SpeechSynthesisUtterance('');
+    utterance.lang = 'ko-KR';
+    synth.speak(utterance);
+    isSpeechUnlocked = true;
+    console.log("語音通道已由使用者點擊成功解鎖！");
+}
+
+function playWord() {
+
+if (!synth) return;
+
+synth.cancel();
+
+let utterance = new SpeechSynthesisUtterance(quizList[currentIndex].word);
+
+utterance.lang = 'ko-KR'; utterance.rate = 0.8; synth.speak(utterance);
+
+}
+
+
+
+function showHint() {
+
+document.getElementById('info-area').style.display = 'block';
+
+let currentQuiz = quizList[currentIndex];
+
+if (hintCount === 0) {
+
+    document.getElementById('text-example').innerText = currentQuiz.example;
+
+    document.getElementById('hint-1').style.display = 'block';
+
+    hintCount = 1;
+
+} else if (hintCount === 1) {
+
+    document.getElementById('text-meaning').innerText = currentQuiz.meaning;
+
+    document.getElementById('hint-2').style.display = 'block';
+
+    hintCount = 2;
+
+}
+
+}
+
+
+
+function showAnswer() {
+
+let currentQuiz = quizList[currentIndex];
+
+document.getElementById('info-area').style.display = 'block';
+
+document.getElementById('text-answer').innerText = currentQuiz.word;
+
+document.getElementById('text-example-cn').innerText = currentQuiz.exampleCN;
+
+document.getElementById('answer-box').style.display = 'block';
+
+}
+
+
+
+function checkAnswer() {
+
+let userAnswer = cleanStringForCompare(document.getElementById('user-input').value);
+
+let correctAnswer = cleanStringForCompare(quizList[currentIndex].word);
+
+if (userAnswer === correctAnswer) {
+
+    document.getElementById('success-alert').innerText = "🎉 答對了！即將進入下一題...";
+
+    currentIndex++; setTimeout(loadQuestion, 1200);
+
+} else { alert("拼字不太對喔，再挑戰看看！"); }
+
+}
+
+
+
+
+
+// ================== 【項目二：獨立全新句子測驗邏輯】 ==================
+
+function loadSentenceQuestion() {
+
+stopVoiceRecognition();
+
+if (currentIndex >= quizList.length) { alert("🎉 生活句子題目已全部答完！"); switchView('home'); return; }
+
+
+
+document.getElementById('sentence-progress').innerText = `${currentIndex + 1} / ${quizList.length}`;
+
+document.getElementById('sentence-user-input').value = "";
+
+document.getElementById('sentence-success-alert').innerText = "";
+
+document.getElementById('current-sentence-category').innerHTML = `<span class="badge" style="background:#d1fae5; color:#065f46;"><i class="fa-solid fa-tag"></i> 分類：${quizList[currentIndex].category || '日常'}</span>`;
+
+
+
+document.getElementById('sentence-info-area').style.display = 'none';
+
+document.getElementById('s-hint-1').style.display = 'none';
+
+document.getElementById('sentence-answer-box').style.display = 'none';
+
+
+
+setTimeout(() => { playSentenceText(); }, 400);
+
+}
+
+
+
+function playSentenceText() {
+
+if (!synth) return;
+
+synth.cancel();
+
+let utterance = new SpeechSynthesisUtterance(quizList[currentIndex].example);
+
+utterance.lang = 'ko-KR'; utterance.rate = 0.75; 
+
+synth.speak(utterance);
+
+} 
+
+
+function playSentenceText() {
+    if (!synth) return;
+    
+    if (!isSpeechUnlocked) {
+        unlockMobileAudio();
+    }
+    
+    // ❌ 同樣移除這裡的 synth.cancel();
+    // synth.cancel(); 
+    
+    let utterance = new SpeechSynthesisUtterance(quizList[currentIndex].example);
+    utterance.lang = 'ko-KR'; 
+    utterance.rate = 0.75; 
+    
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+        const voices = window.speechSynthesis.getVoices();
+        const korVoice = voices.find(v => v.lang.includes('ko-KR') || v.lang.includes('ko_KR'));
+        if (korVoice) {
+            utterance.voice = korVoice;
+        }
+    }
+    
+    // 稍微延遲播放，避開 iOS 音訊卡住的 Bug
+    setTimeout(() => {
+        synth.speak(utterance);
+    }, 50);
+}
+
+function showHint() {
+    document.getElementById('info-area').style.display = 'block';
+    let currentQuiz = quizList[currentIndex];
+    if (hintCount === 0) {
+        document.getElementById('text-example').innerText = currentQuiz.example;
+        document.getElementById('hint-1').style.display = 'block';
+        hintCount = 1;
+    } else if (hintCount === 1) {
+        document.getElementById('text-meaning').innerText = currentQuiz.meaning;
+        document.getElementById('hint-2').style.display = 'block';
+        hintCount = 2;
+    }
+}
+
+function showAnswer() {
+    let currentQuiz = quizList[currentIndex];
+    document.getElementById('info-area').style.display = 'block';
+    document.getElementById('text-answer').innerText = currentQuiz.word;
+    document.getElementById('text-example-cn').innerText = currentQuiz.exampleCN;
+    document.getElementById('answer-box').style.display = 'block';
+}
+
+function checkAnswer() {
+    let userAnswer = cleanStringForCompare(document.getElementById('user-input').value);
+    let correctAnswer = cleanStringForCompare(quizList[currentIndex].word);
+    if (userAnswer === correctAnswer) {
+        document.getElementById('success-alert').innerText = "🎉 答對了！即將進入下一題...";
+        currentIndex++; 
+        setTimeout(loadQuestion, 1200);
+    } else { alert("拼字不太對喔，再挑戰看看！"); }
+}
+
+
+// ================== 【項目二：獨立全新句子測驗邏輯】 ==================
+function loadSentenceQuestion() {
+    stopVoiceRecognition();
+    if (currentIndex >= quizList.length) { alert("🎉 生活句子題目已全部答完！"); switchView('home'); return; }
+
+    document.getElementById('sentence-progress').innerText = `${currentIndex + 1} / ${quizList.length}`;
+    document.getElementById('sentence-user-input').value = "";
+    document.getElementById('sentence-success-alert').innerText = "";
+    document.getElementById('current-sentence-category').innerHTML = `<span class="badge" style="background:#d1fae5; color:#065f46;"><i class="fa-solid fa-tag"></i> 分類：${quizList[currentIndex].category || '日常'}</span>`;
+
+    document.getElementById('sentence-info-area').style.display = 'none';
+    document.getElementById('s-hint-1').style.display = 'none';
+    document.getElementById('sentence-answer-box').style.display = 'none';
+
+    // 🚨 關鍵修正：手機絕對不允許「自動播放下一題聲音」
+    // 我們改為：載入新題目時「不自動播放」，要求使用者手動點擊「聽寫按鈕 / 喇叭」才播
+    console.log("新題目已載入，請手動點擊播放按鈕發音。");
+}
+
+function playSentenceText() {
+    if (!synth) return;
+    
+    if (!isSpeechUnlocked) {
+        unlockMobileAudio();
+    }
+    
+    synth.cancel(); // 清除排隊
+    
+    let utterance = new SpeechSynthesisUtterance(quizList[currentIndex].example);
+    utterance.lang = 'ko-KR'; 
+    utterance.rate = 0.75; 
+    
+    // 直接播放，絕對不包在任何 setTimeout 裡面
+    synth.speak(utterance);
+}
+
+    function showSentenceHint() {
+        document.getElementById('sentence-info-area').style.display = 'block';
+        let currentQuiz = quizList[currentIndex];
+        document.getElementById('sentence-text-meaning-cn').innerText = currentQuiz.exampleCN;
+        document.getElementById('s-hint-1').style.display = 'block';
+    }
+
+    function showSentenceAnswer() {
+        let currentQuiz = quizList[currentIndex];
+        document.getElementById('sentence-info-area').style.display = 'block';
+        document.getElementById('sentence-text-answer').innerText = currentQuiz.example;
+        document.getElementById('sentence-core-word').innerText = `${currentQuiz.word} (${currentQuiz.meaning})`;
+        document.getElementById('sentence-answer-box').style.display = 'block';
+    }
+
+    // 只提取純韓文字元比對，保證絕不誤判
+    function cleanStringForCompare(str) {
+        if (!str) return "";
+        return str.replace(/[^ \u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g, "").replace(/\s+/g, "");
+    }
+
+    function checkSentenceAnswer() {
+        let userAnswer = cleanStringForCompare(document.getElementById('sentence-user-input').value);
+        let correctAnswer = cleanStringForCompare(quizList[currentIndex].example);
+        
+        if (userAnswer === "") { alert("請先輸入聽寫內容喔！"); return; }
+
+        if (userAnswer === correctAnswer) {
+            document.getElementById('sentence-success-alert').innerText = "🎉 奇蹟！整句聽寫完全正確！跳下一題...";
+            currentIndex++; setTimeout(loadSentenceQuestion, 1500);
+        } else {
+            alert("句子中有些字或連音拼錯囉！點擊「句子中文提示」或多聽幾遍再試試看！");
+        }
+    }
+
+    // ================== 【單字語音判別結果按鈕邏輯】 ==================
+    function processVoiceResult(type) {
+        stopVoiceRecognition(); 
+
+        if (!temporarySpeechResult) {
+            alert("系統沒有聽到聲音或尚未辨識出字詞，請再試一次並對著麥克風朗讀。");
+            return;
+        }
+
+        let spokenText = cleanStringForCompare(temporarySpeechResult);
+
+        if (type === 'word') {
+            let correctAnswer = cleanStringForCompare(quizList[currentIndex].word);
+            if (spokenText === correctAnswer) {
+                document.getElementById('success-alert').innerText = "🎯 單字發音非常標準！跳下一題...";
+                currentIndex++; setTimeout(loadQuestion, 1400);
+            } else { 
+                alert(`發音比對未通過。\n系統聽到的是："${temporarySpeechResult}"\n正確應該是："${quizList[currentIndex].word}"，請再試試看！`); 
+            }
+        }
+    }
+
+
+    // ================== 【通用基礎控制】 ==================
+    function renderCustomWords() {
+        syncLoadData();
+        const container = document.getElementById('custom-words-list'); container.innerHTML = '';
+        if (customWords.length === 0) { container.innerHTML = `<div style="padding: 25px; color: #94a3b8;">目前還沒有任何自訂單字喔。</div>`; return; }
+
+        customWords.forEach((item, index) => {
+            const div = document.createElement('div'); div.className = 'word-item';
+            div.innerHTML = `
+                <div class="word-item-info">
+                    <div class="word-item-korean">${item.word} <span class="badge" style="background:#fef3c7; color:#d97706;">${item.category}</span></div>
+                    <div class="word-item-meaning">${item.meaning}</div>
+                    <div style="font-size:11px; color:#94a3b8; margin-top:2px;">搭配句子：${item.example}</div>
+                </div>
+                <button class="delete-btn" onclick="deleteWord(${index})"><i class="fa-solid fa-trash-can"></i></button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function deleteWord(index) {
+        if (confirm(`確定要刪除嗎？這會同時移除其關聯的對話句子。`)) {
+            customWords.splice(index, 1); syncSaveData(); renderCustomWords(); updateCustomWordBadge();
+        }
+    }
+
+    function switchView(viewName) {
+        stopVoiceRecognition();
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        document.getElementById(`view-${viewName}`).classList.add('active');
+        if (viewName === 'manage') renderCustomWords();
+        if (viewName === 'home') { syncLoadData(); updateCustomWordBadge(); refreshCategoryFilter(); }
+    }
+
+    function exitTest() { stopVoiceRecognition(); switchView('home'); }
+    function validateKorean(input) { input.value = input.value.replace(/[^ \u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g, ""); }
+    
+    document.getElementById('user-input').addEventListener('keypress', function(e) { if (e.key === 'Enter') checkAnswer(); });
+    document.getElementById('sentence-user-input').addEventListener('keypress', function(e) { if (e.key === 'Enter') checkSentenceAnswer(); });
+
+    // ================== 【語音核心套件】 ==================
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition(); 
+        recognition.lang = 'ko-KR';
+        recognition.continuous = true; 
+        recognition.interimResults = false;
+        
+        recognition.onstart = function() {
+            isListening = true;
+            temporarySpeechResult = ""; 
+            if (currentTestType === 'word') {
+                document.getElementById('voice-reply-btn').classList.add('recording');
+                document.getElementById('voice-reply-btn').innerHTML = `<i class="fa-solid fa-microphone"></i> 正在錄音中...`;
+                document.getElementById('word-voice-submit-btn').style.display = 'inline-flex';
+                document.getElementById('voice-status').innerText = "🔊 麥克風已開啟，請說出單字。講完請點右邊【朗讀完成】！";
+            }
+        };
+        
+        recognition.onresult = function(event) {
+            let resultText = "";
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) {
+                    resultText += event.results[i][0].transcript;
+                }
+            }
+            if(resultText) {
+                temporarySpeechResult = resultText;
+                if (currentTestType === 'word') {
+                    document.getElementById('voice-status').innerHTML = `系統剛才聽到的是：<b>${temporarySpeechResult}</b> (如不對可繼續說，或點完成比對)`;
+                }
+            }
+        };
+        recognition.onerror = function(e) { console.error("語音辨識出錯:", e); };
+        recognition.onend = function() { isListening = false; };
+    }
+
+    function toggleVoiceRecognition(type) {
+        if (!recognition) { alert("此瀏覽器不支援語音辨識功能。建議使用 Chrome 瀏覽器。"); return; }
+        if (isListening) {
+            stopVoiceRecognition();
+        } else { 
+            synth.cancel(); 
+            recognition.start(); 
+        }
+    }
+    
+    function stopVoiceRecognition() {
+        if (recognition && isListening) {
+            recognition.stop();
+        }
+        isListening = false;
+        
+        const btnWord = document.getElementById('voice-reply-btn');
+        if (btnWord) { btnWord.classList.remove('recording'); btnWord.innerHTML = `<i class="fa-solid fa-microphone"></i> 開始錄音說單字`; }
+    }
+</script>
+
+</body>
+</html>
